@@ -211,13 +211,13 @@ export function evaluateMRD(data) {
   return { subtype, category, short, cls, action, qualityAlert };
 }
 
-export default function MRD2025({ data, onChange, onAddToHistory }) {
+export default function MRD2025({ data, onChange, onAddToKinetics }) {
   const update = (patch) => onChange({ ...data, ...patch });
   const r = evaluateMRD(data);
+  
   const [mfcChecks, setMfcChecks] = useState({});
   const toggleMfcCheck = (id) =>
   setMfcChecks((prev) => ({ ...prev, [id]: !prev[id] }));
-
   const coreCriteria = MFC_QUALITY_CRITERIA.filter((c) => c.id !== "B11_lsc");
   const checkedCoreCount = coreCriteria.filter((c) => mfcChecks[c.id]).length;
   const isQualityOptimal = checkedCoreCount === coreCriteria.length;
@@ -338,6 +338,60 @@ export default function MRD2025({ data, onChange, onAddToHistory }) {
         <div style={{ fontSize: "0.84rem", marginTop: 4 }}>{r.action}</div>
       </div>
 
+      <button
+  type="button"
+  onClick={() => {
+    if (!onAddToKinetics) return;
+    onAddToKinetics({
+      id: Date.now(),
+      date: new Date().toISOString().slice(0, 10),
+      timepoint: data?.timepoint || "Seguimiento",
+      tissue: data?.tissue || "MO",
+      technique: data?.technique || "qPCR",
+      value: data?.value ?? "",
+      qualitative: data?.qualitative || "",
+    });
+  }}
+  style={{
+    marginTop: "12px",
+    padding: "9px 14px",
+    borderRadius: "8px",
+    border: "none",
+    background: "#0f766e",
+    color: "#ffffff",
+    fontWeight: 600,
+    fontSize: "0.88rem",
+    cursor: "pointer",
+  }}
+>
+  + Cargar resultado al historial (Cinética MRD)
+</button>
+    <div
+  style={{
+    marginTop: "16px",
+    padding: "14px 16px",
+    borderRadius: "10px",
+    border: `1px solid ${isQualityOptimal ? "#16a34a" : "#cbd5e1"}`,
+    background: isQualityOptimal ? "#f0fdf4" : "#f8fafc",
+  }}
+>
+  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+    <strong style={{ fontSize: "0.96rem", color: "#0f172a" }}>
+      Checklist de calidad preanalítica MFC-MRD (ELN-DAVID 2025)
+    </strong>
+    <span style={{ fontSize: "0.82rem", fontWeight: 600, padding: "3px 10px", borderRadius: "999px", background: isQualityOptimal ? "#dcfce7" : "#e2e8f0", color: isQualityOptimal ? "#166534" : "#334155" }}>
+      {checkedCoreCount}/{coreCriteria.length} criterios clave {isQualityOptimal ? "✓ Óptimo" : "en revisión"}
+    </span>
+  </div>
+  <div style={{ display: "grid", gap: "6px", fontSize: "0.86rem", color: "#1e293b" }}>
+    {MFC_QUALITY_CRITERIA.map((item) => (
+      <label key={item.id} style={{ display: "flex", alignItems: "flex-start", gap: "8px", cursor: "pointer", lineHeight: 1.4 }}>
+        <input type="checkbox" checked={!!mfcChecks[item.id]} onChange={() => toggleMfcCheck(item.id)} style={{ marginTop: "3px" }} />
+        <span><strong>[{item.ref}]</strong> {item.label}</span>
+      </label>
+    ))}
+  </div>
+</div>
       {onAddToHistory && (
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <button
