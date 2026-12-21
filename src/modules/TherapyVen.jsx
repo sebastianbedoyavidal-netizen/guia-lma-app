@@ -136,6 +136,41 @@ export default function TherapyVen({ data, onChange }) {
         </div>
       </div>
 
+            <div
+  style={{
+    marginTop: "16px",
+    padding: "14px 16px",
+    borderRadius: "10px",
+    border: "1px solid #f59e0b",
+    background: "#fffbeb",
+    color: "#78350f",
+    fontSize: "0.92rem",
+  }}
+>
+  <strong style={{ display: "block", marginBottom: "6px", fontSize: "0.96rem" }}>
+    Alerta de esquema Venetoclax: 28 vs 21 vs 14 días (ELN 2022)
+  </strong>
+  <ul style={{ margin: 0, paddingLeft: "18px", lineHeight: 1.5 }}>
+    <li>
+      <strong>Ciclo 1 (evaluación precoz D14–21):</strong> Si los blastos en médula ósea son{" "}
+      <strong>&lt;5%</strong>, suspender venetoclax hasta por <strong>14 días</strong> para
+      permitir recuperación hematológica (≥CRh). Si la neutropenia no recupera tras 7 días de
+      suspensión, puede agregarse G-CSF.
+    </li>
+    <li>
+      <strong>Ciclos siguientes (28 → 21 → 14 días):</strong> Ante recuperación tardía de
+      recuentos o neutropenia/trombocitopenia grado 4 recurrente de duración{" "}
+      <strong>≥7 días</strong>, reducir la duración de venetoclax de <strong>28 a 21 o 14 días</strong>{" "}
+      (o incluso menos) y/o ajustar la dosis del HMA/LDAC si hay hipoplasia medular severa.
+    </li>
+    <li>
+      <strong>Riesgo de SLT y rampa inicial:</strong> Realizar rampa de dosis en ciclo 1,
+      hidratación, profilaxis hipouricemiante, control electrolítico estricto y citorreducción
+      para mantener leucocitos <strong>&lt;25 × 10⁹/L</strong>.
+    </li>
+  </ul>
+</div>
+
       <div className="result-box">
         <div className="result-label">Dosis Recomendada de Venetoclax</div>
         <div className="result-value">{result.venDose}</div>
