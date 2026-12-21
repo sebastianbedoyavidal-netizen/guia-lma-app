@@ -484,50 +484,148 @@ export default function App() {
       </div>
 
       {showCloudModal && (
-        <div className="module-head">
-  <h3>Casos Guardados en la Nube ({filteredCloudCases.length}/{cloudCases.length})</h3>
-  <button type="button" className="btn" onClick={() => setShowCloudModal(false)}>
-    Cerrar
-  </button>
-</div>
+  <div
+    style={{
+      position: "fixed",
+      inset: 0,
+      background: "rgba(0,0,0,0.45)",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      zIndex: 50,
+      padding: 16,
+    }}
+  >
+    <div
+      className="module-panel"
+      style={{ width: "100%", maxWidth: 680, maxHeight: "82vh", overflowY: "auto" }}
+    >
+      <div className="module-head">
+        <h3>
+          Casos Guardados en la Nube ({filteredCloudCases.length}/{cloudCases.length})
+        </h3>
+        <button type="button" className="btn" onClick={() => setShowCloudModal(false)}>
+          Cerrar
+        </button>
+      </div>
 
-<div className="grid-2" style={{ marginBottom: 12 }}>
-  <div className="field">
-    <label>Buscar por ID / HC o nombre</label>
-    <input
-      placeholder="Ej. HC-001234 o iniciales..."
-      value={caseSearch}
-      onChange={(e) => setCaseSearch(e.target.value)}
-    />
-  </div>
+      <div className="grid-2" style={{ marginBottom: 12 }}>
+        <div className="field">
+          <label>Buscar por ID / HC o nombre</label>
+          <input
+            placeholder="Ej. HC-001234 o iniciales..."
+            value={caseSearch}
+            onChange={(e) => setCaseSearch(e.target.value)}
+          />
+        </div>
 
-  <div className="field">
-    <label>Ordenar por</label>
-    <select value={caseSort} onChange={(e) => setCaseSort(e.target.value)}>
-      <option value="recent">Más recientes</option>
-      <option value="id">ID / Historia (A–Z)</option>
-      <option value="name">Nombre (A–Z)</option>
-    </select>
-  </div>
+        <div className="field">
+          <label>Ordenar por</label>
+          <select value={caseSort} onChange={(e) => setCaseSort(e.target.value)}>
+            <option value="recent">Más recientes</option>
+            <option value="id">ID / Historia (A–Z)</option>
+            <option value="name">Nombre (A–Z)</option>
+          </select>
+        </div>
 
-  <div className="field">
-    <label>Edad</label>
-    <select value={caseAgeFilter} onChange={(e) => setCaseAgeFilter(e.target.value)}>
-      <option value="all">Todas las edades</option>
-      <option value="60plus">≥ 60 años</option>
-      <option value="75plus">≥ 75 años</option>
-    </select>
-  </div>
+        <div className="field">
+          <label>Edad</label>
+          <select value={caseAgeFilter} onChange={(e) => setCaseAgeFilter(e.target.value)}>
+            <option value="all">Todas las edades</option>
+            <option value="60plus">≥ 60 años</option>
+            <option value="75plus">≥ 75 años</option>
+          </select>
+        </div>
 
-  <div className="field">
-    <label>Seguimiento MRD</label>
-    <select value={caseMrdFilter} onChange={(e) => setCaseMrdFilter(e.target.value)}>
-      <option value="all">Todos</option>
-      <option value="with_mrd">Con registro MRD</option>
-      <option value="no_mrd">Sin registro MRD</option>
-    </select>
+        <div className="field">
+          <label>Seguimiento MRD</label>
+          <select value={caseMrdFilter} onChange={(e) => setCaseMrdFilter(e.target.value)}>
+            <option value="all">Todos</option>
+            <option value="with_mrd">Con registro MRD</option>
+            <option value="no_mrd">Sin registro MRD</option>
+          </select>
+        </div>
+      </div>
+
+      {(caseSearch || caseAgeFilter !== "all" || caseMrdFilter !== "all") && (
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setCaseSearch("");
+              setCaseAgeFilter("all");
+              setCaseMrdFilter("all");
+            }}
+          >
+            Limpiar filtros
+          </button>
+        </div>
+      )}
+
+      {filteredCloudCases.length === 0 ? (
+        <p className="field-note">
+          {cloudCases.length === 0
+            ? "Aún no hay casos guardados."
+            : "No hay casos que coincidan con los filtros seleccionados."}
+        </p>
+      ) : (
+        <div style={{ overflowX: "auto" }}>
+          <table>
+            <thead>
+              <tr>
+                <th>ID / Historia</th>
+                <th>Nombre</th>
+                <th>Edad</th>
+                <th>MRD</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredCloudCases.map((c) => {
+                const ptsCount = Array.isArray(c.mrdPoints) ? c.mrdPoints.length : 0;
+                const mrdTag =
+                  ptsCount > 0
+                    ? `${ptsCount} reg.`
+                    : c.mrdData?.detectable === "undetectable"
+                    ? "Neg."
+                    : c.mrdData?.value
+                    ? c.mrdData.value
+                    : "—";
+
+                return (
+                  <tr key={c.docId}>
+                    <td><strong>{c.patient?.id || "—"}</strong></td>
+                    <td>{c.patient?.name || "Sin nombre"}</td>
+                    <td>{c.patient?.age || "—"}</td>
+                    <td>{mrdTag}</td>
+                    <td style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => handleLoadCloudCase(c)}
+                      >
+                        Cargar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-danger-outline"
+                        disabled={cloudBusy}
+                        onClick={() => handleDeleteCloudCase(c.docId)}
+                      >
+                        Eliminar
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   </div>
-</div>
+)}
 
 {(caseSearch || caseAgeFilter !== "all" || caseMrdFilter !== "all") && (
   <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
