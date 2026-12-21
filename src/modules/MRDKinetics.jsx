@@ -1,5 +1,15 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ReferenceLine,
+} from "recharts";
 
 function parseNumericValue(raw) {
   if (typeof raw === "number") return isNaN(raw) ? null : raw;
@@ -164,6 +174,86 @@ export default function MRDKinetics({ points, onChange }) {
         <strong>{kinetics.status}</strong>
         <div style={{ fontSize: "0.84rem", marginTop: 3 }}>{kinetics.detail}</div>
       </div>
+      {(() => {
+  const chartData = [...mrdPoints]
+    .sort((a, b) => (a.date || "").localeCompare(b.date || ""))
+    .map((pt) => {
+      const raw = String(pt.value ?? "").trim().replace(",", ".");
+      const parsed = parseFloat(raw.replace(/[^0-9.eE-]/g, ""));
+      const isUndetectable =
+        !Number.isFinite(parsed) ||
+        parsed <= 0 ||
+        raw.toLowerCase().includes("indet") ||
+        raw.toLowerCase().includes("neg");
+
+      return {
+        label: pt.date || pt.timepoint || "Punto",
+        timepoint: pt.timepoint || "—",
+        tissue: pt.tissue || "MO",
+        displayValue: isUndetectable ? "Indetectable" : `${parsed}%`,
+        // Piso 0.0001% para permitir escala log10 en valores indetectables
+        plotValue: isUndetectable ? 0.0001 : Math.max(parsed, 0.0001),
+      };
+    });
+
+  if (chartData.length === 0) return null;
+
+  return (
+    <div
+      style={{
+        marginTop: "18px",
+        padding: "14px 16px",
+        borderRadius: "10px",
+        border: "1px solid #cbd5e1",
+        background: "#ffffff",
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
+        <h3 style={{ margin: 0, fontSize: "0.98rem", color: "#0f172a" }}>
+          Curva Cinética MRD (Escala Log₁₀)
+        </h3>
+        <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
+          Valores indetectables graficados en 0.0001%
+        </span>
+      </div>
+
+      <div style={{ width: "100%", height: 260 }}>
+        <ResponsiveContainer>
+          <LineChart data={chartData} margin={{ top: 10, right: 20, left: 10, bottom: 5 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+            <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+            <YAxis
+              scale="log"
+              domain={[0.0001, 100]}
+              allowDataOverflow
+              tickFormatter={(v) => (v <= 0.0001 ? "Indet." : `${v}%`)}
+              tick={{ fontSize: 11 }}
+              width={65}
+            />
+            <Tooltip
+              formatter={(_, __, item) => [item.payload.displayValue, "MRD"]}
+              labelFormatter={(label, payload) => {
+                const p = payload?.[0]?.payload;
+                return p ? `${label} (${p.timepoint} • ${p.tissue})` : label;
+              }}
+            />
+            <ReferenceLine y={0.1} stroke="#dc2626" strokeDasharray="4 4" label={{ value: "0.1% (MFC)", position: "insideTopRight", fill: "#dc2626", fontSize: 10 }} />
+            <ReferenceLine y={0.01} stroke="#d97706" strokeDasharray="4 4" label={{ value: "0.01% (FLT3-ITD)", position: "insideTopRight", fill: "#d97706", fontSize: 10 }} />
+            <ReferenceLine y={0.001} stroke="#0284c7" strokeDasharray="4 4" label={{ value: "0.001% (qPCR)", position: "insideTopRight", fill: "#0284c7", fontSize: 10 }} />
+            <Line
+              type="monotone"
+              dataKey="plotValue"
+              stroke="#0f766e"
+              strokeWidth={2.5}
+              dot={{ r: 5, fill: "#0f766e" }}
+              activeDot={{ r: 7 }}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+})()}
 
       {chartPts.length > 0 && (
         <div className="sub-card">
