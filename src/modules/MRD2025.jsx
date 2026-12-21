@@ -1,4 +1,5 @@
 import { useState } from "react";
+
 const MFC_QUALITY_CRITERIA = [
   {
     id: "B6_time",
@@ -41,6 +42,7 @@ const MFC_QUALITY_CRITERIA = [
     ref: "B11",
   },
 ];
+
 const SUBTYPES = [
   {
     id: "npm1_wt",
@@ -211,13 +213,14 @@ export function evaluateMRD(data) {
   return { subtype, category, short, cls, action, qualityAlert };
 }
 
-export default function MRD2025({ data, onChange, onAddToKinetics }) {
+export default function MRD2025({ data, onChange, onAddToKinetics, onAddToHistory }) {
   const update = (patch) => onChange({ ...data, ...patch });
   const r = evaluateMRD(data);
-  
+  const handleAdd = onAddToKinetics || onAddToHistory;
+
   const [mfcChecks, setMfcChecks] = useState({});
   const toggleMfcCheck = (id) =>
-  setMfcChecks((prev) => ({ ...prev, [id]: !prev[id] }));
+    setMfcChecks((prev) => ({ ...prev, [id]: !prev[id] }));
   const coreCriteria = MFC_QUALITY_CRITERIA.filter((c) => c.id !== "B11_lsc");
   const checkedCoreCount = coreCriteria.filter((c) => mfcChecks[c.id]).length;
   const isQualityOptimal = checkedCoreCount === coreCriteria.length;
@@ -338,234 +341,187 @@ export default function MRD2025({ data, onChange, onAddToKinetics }) {
         <div style={{ fontSize: "0.84rem", marginTop: 4 }}>{r.action}</div>
       </div>
 
-      <button
-  type="button"
-  onClick={() => {
-    if (!onAddToKinetics) return;
-    onAddToKinetics({
-      id: Date.now(),
-      date: new Date().toISOString().slice(0, 10),
-      timepoint: data?.timepoint || "Seguimiento",
-      tissue: data?.tissue || "MO",
-      technique: data?.technique || "qPCR",
-      value: data?.value ?? "",
-      qualitative: data?.qualitative || "",
-    });
-  }}
-  style={{
-    marginTop: "12px",
-    padding: "9px 14px",
-    borderRadius: "8px",
-    border: "none",
-    background: "#0f766e",
-    color: "#ffffff",
-    fontWeight: 600,
-    fontSize: "0.88rem",
-    cursor: "pointer",
-  }}
->
-  + Cargar resultado al historial (Cinética MRD)
-</button>
-    <div
-  style={{
-    marginTop: "16px",
-    padding: "14px 16px",
-    borderRadius: "10px",
-    border: `1px solid ${isQualityOptimal ? "#16a34a" : "#cbd5e1"}`,
-    background: isQualityOptimal ? "#f0fdf4" : "#f8fafc",
-  }}
->
-  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-    <strong style={{ fontSize: "0.96rem", color: "#0f172a" }}>
-      Checklist de calidad preanalítica MFC-MRD (ELN-DAVID 2025)
-    </strong>
-    <span style={{ fontSize: "0.82rem", fontWeight: 600, padding: "3px 10px", borderRadius: "999px", background: isQualityOptimal ? "#dcfce7" : "#e2e8f0", color: isQualityOptimal ? "#166534" : "#334155" }}>
-      {checkedCoreCount}/{coreCriteria.length} criterios clave {isQualityOptimal ? "✓ Óptimo" : "en revisión"}
-    </span>
-  </div>
-  <div style={{ display: "grid", gap: "6px", fontSize: "0.86rem", color: "#1e293b" }}>
-    {MFC_QUALITY_CRITERIA.map((item) => (
-      <label key={item.id} style={{ display: "flex", alignItems: "flex-start", gap: "8px", cursor: "pointer", lineHeight: 1.4 }}>
-        <input type="checkbox" checked={!!mfcChecks[item.id]} onChange={() => toggleMfcCheck(item.id)} style={{ marginTop: "3px" }} />
-        <span><strong>[{item.ref}]</strong> {item.label}</span>
-      </label>
-    ))}
-  </div>
-</div>
-      {onAddToHistory && (
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={data.value === "" && data.detectable !== "undetectable"}
-            onClick={() =>
-              onAddToHistory({
-                id: Date.now(),
-                date: new Date().toISOString().slice(0, 10),
-                timepoint: data.timepoint === "post_c2" ? "Post-C2 / Pre-AloTPH" : data.timepoint === "eot" ? "EOT" : "Seguimiento",
-                tissue: data.tissue === "PB" ? "SP" : "MO",
-                value: data.detectable === "undetectable" ? "0 (Indetectable)" : data.value,
-                category: r.short,
-                subtype: r.subtype.label,
-              })
-            }
-          >
-            + Cargar al Historial MRD
-          </button>
-          <div
-  style={{
-    marginTop: "20px",
-    padding: "14px 16px",
-    borderRadius: "10px",
-    border: "1px solid #cbd5e1",
-    background: "#f8fafc",
-  }}
->
-  <h3 style={{ margin: "0 0 10px", fontSize: "1rem", color: "#0f172a" }}>
-    Comparación de técnicas MRD (ELN-DAVID 2025)
-  </h3>
-  <div style={{ overflowX: "auto" }}>
-    <table
-      style={{
-        width: "100%",
-        borderCollapse: "collapse",
-        fontSize: "0.86rem",
-        textAlign: "left",
-      }}
-    >
-      <thead>
-        <tr style={{ background: "#e2e8f0", color: "#0f172a" }}>
-          <th style={{ padding: "8px", border: "1px solid #cbd5e1" }}>Técnica</th>
-          <th style={{ padding: "8px", border: "1px solid #cbd5e1" }}>Sensibilidad / LOD</th>
-          <th style={{ padding: "8px", border: "1px solid #cbd5e1" }}>Dianas / Uso principal</th>
-          <th style={{ padding: "8px", border: "1px solid #cbd5e1" }}>Muestra y seguimiento</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            <strong>MFC-MRD</strong><br />(LAIP / DfN)
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            LOD 0.004% (20 cél.)<br />LOQ 0.01% (50 cél.)<br /><em>≥500 000 cél. CD45+</em>
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            ~90% de las LMA; útil en <em>CEBPA</em> bZIP, <em>KMT2A</em>, riesgo intermedio/adverso sin marcador molecular.
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            <strong>BM</strong> (1.er aspirado ≤5 mL). Seguimiento cada 3 meses por 12 meses post-AloTPH.
-          </td>
-        </tr>
-        <tr>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            <strong>RT-qPCR</strong>
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            10⁻⁴ a 10⁻⁵<br />(<em>PML::RARA</em> puede no alcanzar 0.001%)
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            <em>mutNPM1</em>, <em>RUNX1::RUNX1T1</em>, <em>CBFB::MYH11</em>, <em>PML::RARA</em>, <em>KMT2A</em>.
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            <em>mutNPM1</em>: PB post-C2, BM al EOT.<br />CBF: BM preferido. Seguimiento hasta 24 meses.
-          </td>
-        </tr>
-        <tr>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            <strong>dPCR</strong>
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            10⁻⁴ a 10⁻⁵
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            Alternativa validada a qPCR para <em>mutNPM1</em> (reducción ≥4-log en cDNA PB o 0.01% en DNA PB post-C2).
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            PB o BM (puntos de corte aún en validación adicional).
-          </td>
-        </tr>
-        <tr>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            <strong>UHS-NGS</strong>
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            10⁻⁴ a 10⁻⁵ (VAF)<br /><em>LOD mínimo ≥0.01%</em>
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            Recomendada para <strong>FLT3-ITD</strong> (post-C2, pre-AloTPH, EOT y seguimiento). Requiere ≥500 ng DNA.
-          </td>
-          <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
-            <strong>BM &gt; PB</strong> post-C2/pre-AloTPH y EOT. Seguimiento 24 meses post-AloTPH.
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-</div>
-<div
-  style={{
-    marginTop: "16px",
-    padding: "14px 16px",
-    borderRadius: "10px",
-    border: `1px solid ${isQualityOptimal ? "#16a34a" : "#cbd5e1"}`,
-    background: isQualityOptimal ? "#f0fdf4" : "#f8fafc",
-  }}
->
-  <div
-    style={{
-      display: "flex",
-      flexWrap: "wrap",
-      justifyContent: "space-between",
-      alignItems: "center",
-      gap: "8px",
-      marginBottom: "10px",
-    }}
-  >
-    <strong style={{ fontSize: "0.96rem", color: "#0f172a" }}>
-      Checklist de calidad preanalítica MFC-MRD (ELN-DAVID 2025)
-    </strong>
-    <span
-      style={{
-        fontSize: "0.82rem",
-        fontWeight: 600,
-        padding: "3px 10px",
-        borderRadius: "999px",
-        background: isQualityOptimal ? "#dcfce7" : "#e2e8f0",
-        color: isQualityOptimal ? "#166534" : "#334155",
-      }}
-    >
-      {checkedCoreCount}/{coreCriteria.length} criterios clave{" "}
-      {isQualityOptimal ? "✓ Óptimo" : "en revisión"}
-    </span>
-  </div>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "12px" }}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={!handleAdd || (data.value === "" && data.detectable !== "undetectable")}
+          onClick={() => {
+            if (!handleAdd) return;
+            handleAdd({
+              id: Date.now(),
+              date: new Date().toISOString().slice(0, 10),
+              timepoint:
+                data.timepoint === "post_c2"
+                  ? "Post-C2 / Pre-AloTPH"
+                  : data.timepoint === "eot"
+                  ? "EOT"
+                  : "Seguimiento",
+              tissue: data.tissue === "PB" ? "SP" : "MO",
+              technique: r.subtype.assay,
+              value: data.detectable === "undetectable" ? "0 (Indetectable)" : data.value,
+              category: r.short,
+              subtype: r.subtype.label,
+            });
+          }}
+        >
+          + Cargar al Historial MRD
+        </button>
+      </div>
 
-  <div style={{ display: "grid", gap: "6px", fontSize: "0.86rem", color: "#1e293b" }}>
-    {MFC_QUALITY_CRITERIA.map((item) => (
-      <label
-        key={item.id}
+      <div
         style={{
-          display: "flex",
-          alignItems: "flex-start",
-          gap: "8px",
-          cursor: "pointer",
-          lineHeight: 1.4,
+          marginTop: "16px",
+          padding: "14px 16px",
+          borderRadius: "10px",
+          border: `1px solid ${isQualityOptimal ? "#16a34a" : "#cbd5e1"}`,
+          background: isQualityOptimal ? "#f0fdf4" : "#f8fafc",
         }}
       >
-        <input
-          type="checkbox"
-          checked={!!mfcChecks[item.id]}
-          onChange={() => toggleMfcCheck(item.id)}
-          style={{ marginTop: "3px" }}
-        />
-        <span>
-          <strong>[{item.ref}]</strong> {item.label}
-        </span>
-      </label>
-    ))}
-  </div>
-</div>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "8px",
+            marginBottom: "10px",
+          }}
+        >
+          <strong style={{ fontSize: "0.96rem", color: "#0f172a" }}>
+            Checklist de calidad preanalítica MFC-MRD (ELN-DAVID 2025)
+          </strong>
+          <span
+            style={{
+              fontSize: "0.82rem",
+              fontWeight: 600,
+              padding: "3px 10px",
+              borderRadius: "999px",
+              background: isQualityOptimal ? "#dcfce7" : "#e2e8f0",
+              color: isQualityOptimal ? "#166534" : "#334155",
+            }}
+          >
+            {checkedCoreCount}/{coreCriteria.length} criterios clave{" "}
+            {isQualityOptimal ? "✓ Óptimo" : "en revisión"}
+          </span>
         </div>
-      )}
+
+        <div style={{ display: "grid", gap: "6px", fontSize: "0.86rem", color: "#1e293b" }}>
+          {MFC_QUALITY_CRITERIA.map((item) => (
+            <label
+              key={item.id}
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: "8px",
+                cursor: "pointer",
+                lineHeight: 1.4,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={!!mfcChecks[item.id]}
+                onChange={() => toggleMfcCheck(item.id)}
+                style={{ marginTop: "3px" }}
+              />
+              <span>
+                <strong>[{item.ref}]</strong> {item.label}
+              </span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div
+        style={{
+          marginTop: "20px",
+          padding: "14px 16px",
+          borderRadius: "10px",
+          border: "1px solid #cbd5e1",
+          background: "#f8fafc",
+        }}
+      >
+        <h3 style={{ margin: "0 0 10px", fontSize: "1rem", color: "#0f172a" }}>
+          Comparación de técnicas MRD (ELN-DAVID 2025)
+        </h3>
+        <div style={{ overflowX: "auto" }}>
+          <table
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              fontSize: "0.86rem",
+              textAlign: "left",
+            }}
+          >
+            <thead>
+              <tr style={{ background: "#e2e8f0", color: "#0f172a" }}>
+                <th style={{ padding: "8px", border: "1px solid #cbd5e1" }}>Técnica</th>
+                <th style={{ padding: "8px", border: "1px solid #cbd5e1" }}>Sensibilidad / LOD</th>
+                <th style={{ padding: "8px", border: "1px solid #cbd5e1" }}>Dianas / Uso principal</th>
+                <th style={{ padding: "8px", border: "1px solid #cbd5e1" }}>Muestra y seguimiento</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  <strong>MFC-MRD</strong><br />(LAIP / DfN)
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  LOD 0.004% (20 cél.)<br />LOQ 0.01% (50 cél.)<br /><em>≥500 000 cél. CD45+</em>
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  ~90% de las LMA; útil en <em>CEBPA</em> bZIP, <em>KMT2A</em>, riesgo intermedio/adverso sin marcador molecular.
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  <strong>BM</strong> (1.er aspirado ≤5 mL). Seguimiento cada 3 meses por 12 meses post-AloTPH.
+                </td>
+              </tr>
+              <tr>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  <strong>RT-qPCR</strong>
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  10⁻⁴ a 10⁻⁵<br />(<em>PML::RARA</em> puede no alcanzar 0.001%)
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  <em>mutNPM1</em>, <em>RUNX1::RUNX1T1</em>, <em>CBFB::MYH11</em>, <em>PML::RARA</em>, <em>KMT2A</em>.
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  <em>mutNPM1</em>: PB post-C2, BM al EOT.<br />CBF: BM preferido. Seguimiento hasta 24 meses.
+                </td>
+              </tr>
+              <tr>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  <strong>dPCR</strong>
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  10⁻⁴ a 10⁻⁵
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  Alternativa validada a qPCR para <em>mutNPM1</em> (reducción ≥4-log en cDNA PB o 0.01% en DNA PB post-C2).
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  PB o BM (puntos de corte aún en validación adicional).
+                </td>
+              </tr>
+              <tr>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  <strong>UHS-NGS</strong>
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  10⁻⁴ a 10⁻⁵ (VAF)<br /><em>LOD mínimo ≥0.01%</em>
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  Recomendada para <strong>FLT3-ITD</strong> (post-C2, pre-AloTPH, EOT y seguimiento). Requiere ≥500 ng DNA.
+                </td>
+                <td style={{ padding: "8px", border: "1px solid #cbd5e1" }}>
+                  <strong>BM &gt; PB</strong> post-C2/pre-AloTPH y EOT. Seguimiento 24 meses post-AloTPH.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </>
   );
 }
