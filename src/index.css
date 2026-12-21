@@ -132,6 +132,93 @@ body {
   .layout-grid { grid-template-columns: 1fr; }
 }
 
+/* Controles táctiles base (móvil y escritorio) */
+.btn,
+.nav-item,
+.field input,
+.field select {
+  min-height: 44px;
+}
+
+.check-row {
+  min-height: 40px;
+  padding: 6px 2px;
+}
+
+.check-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  margin-top: 1px;
+}
+
+/* Ajustes mobile-first para barra de módulos y acciones */
+@media (max-width: 900px) {
+  .app-shell {
+    padding: 10px 12px 24px;
+    overflow-x: clip;
+  }
+
+  .layout-grid > *,
+  .grid-2 > *,
+  .patient-fields > * {
+    min-width: 0;
+  }
+
+  /* Barra horizontal de módulos en lugar de empujar todo hacia abajo */
+  .sidebar {
+    gap: 10px;
+  }
+
+  .sidebar .side-card:first-child {
+    padding: 8px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  .sidebar .side-card:first-child > div,
+  .mobile-module-bar {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: max-content;
+  }
+
+  .nav-item {
+    width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    margin-bottom: 0;
+    padding: 10px 14px;
+  }
+
+  /* Botones de paciente y acciones apilables o cómodos al pulgar */
+  .patient-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .patient-actions .btn {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+
+  .field input,
+  .field select {
+    font-size: 16px; /* Evita auto-zoom en Safari/iOS */
+  }
+
+  .module-panel {
+    padding: 16px 14px;
+  }
+
+  .module-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 .sidebar { display: flex; flex-direction: column; gap: 14px; }
 
 .side-card {
