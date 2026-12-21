@@ -175,7 +175,7 @@ export default function MRDKinetics({ points, onChange }) {
         <div style={{ fontSize: "0.84rem", marginTop: 3 }}>{kinetics.detail}</div>
       </div>
       {(() => {
-  const chartData = [...points]
+  const chartData = [...(points || [])]
     .sort((a, b) => (a.date || "").localeCompare(b.date || ""))
     .map((pt) => {
       const raw = String(pt.value ?? "").trim().replace(",", ".");
