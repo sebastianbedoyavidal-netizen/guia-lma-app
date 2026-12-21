@@ -376,10 +376,7 @@ const handleOpenCloud = async () => {
           {activeTab === "therapy" && <TherapyVen data={therapyData} onChange={setTherapyData} />}
 
           {activeTab === "mrd" && <MRD2025 data={mrdData} onChange={setMrdData} />}
-          {activeTab === "mrd" && (
-  
-)}
-
+          
           {activeTab === "kinetics" && <MRDKinetics points={mrdPoints} onChange={setMrdPoints} />}
 
           {activeTab === "tph" && <AlloTPH data={tphData} onChange={setTphData} />}
