@@ -377,14 +377,7 @@ const handleOpenCloud = async () => {
 
           {activeTab === "mrd" && <MRD2025 data={mrdData} onChange={setMrdData} />}
           {activeTab === "mrd" && (
-  <MRD2025
-    data={mrdData}
-    onChange={setMrdData}
-    onAddToHistory={(entry) => {
-      setMrdPoints((prev) => [...prev, entry]);
-      alert("Resultado MRD cargado al historial (Módulo 5).");
-    }}
-  />
+  
 )}
 
           {activeTab === "kinetics" && <MRDKinetics points={mrdPoints} onChange={setMrdPoints} />}
