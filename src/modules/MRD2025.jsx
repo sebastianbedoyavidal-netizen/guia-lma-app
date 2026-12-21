@@ -1,3 +1,46 @@
+import { useState } from "react";
+const MFC_QUALITY_CRITERIA = [
+  {
+    id: "B6_time",
+    label: "Muestra procesada en ≤3 días, sin diluir y a temperatura ambiente controlada (viabilidad documentada).",
+    ref: "B6",
+  },
+  {
+    id: "B7_hemodilution",
+    label: "Evaluación de hemodilución incluida para calificar el resultado de médula ósea.",
+    ref: "B7",
+  },
+  {
+    id: "B10_cells",
+    label: "Adquisición de ≥500 000 células CD45+ de MO (estándar para definir negatividad <0.01%).",
+    ref: "B10",
+  },
+  {
+    id: "B3_panel",
+    label: "Estrategia integrada LAIP + DfN con marcadores núcleo (CD34, CD117, CD45, CD33, CD13, CD56, CD7, HLA-DR).",
+    ref: "B3",
+  },
+  {
+    id: "B8_validation",
+    label: "Ensayo validado con cálculo de LOD/LOQ y participación en control de calidad externo.",
+    ref: "B8",
+  },
+  {
+    id: "B9_reporting",
+    label: "Reportado como % de células LAIP-/DfN+ sobre el total de células CD45+ (con exclusión de dobletes y control temporal).",
+    ref: "B9",
+  },
+  {
+    id: "B5_chip",
+    label: "Considerados controles de médula en regeneración y posibles falsos positivos por CHIP/SMD de bajo riesgo.",
+    ref: "B4/B5",
+  },
+  {
+    id: "B11_lsc",
+    label: "(Opcional) Tubo separado para LSC (CD45, CD34, CD38, CD45RA, CD123, CLEC12A) con ≥1 millón de células CD45+.",
+    ref: "B11",
+  },
+];
 const SUBTYPES = [
   {
     id: "npm1_wt",
@@ -171,6 +214,13 @@ export function evaluateMRD(data) {
 export default function MRD2025({ data, onChange, onAddToHistory }) {
   const update = (patch) => onChange({ ...data, ...patch });
   const r = evaluateMRD(data);
+  const [mfcChecks, setMfcChecks] = useState({});
+  const toggleMfcCheck = (id) =>
+  setMfcChecks((prev) => ({ ...prev, [id]: !prev[id] }));
+
+  const coreCriteria = MFC_QUALITY_CRITERIA.filter((c) => c.id !== "B11_lsc");
+  const checkedCoreCount = coreCriteria.filter((c) => mfcChecks[c.id]).length;
+  const isQualityOptimal = checkedCoreCount === coreCriteria.length;
 
   return (
     <>
@@ -396,6 +446,68 @@ export default function MRD2025({ data, onChange, onAddToHistory }) {
         </tr>
       </tbody>
     </table>
+  </div>
+</div>
+<div
+  style={{
+    marginTop: "16px",
+    padding: "14px 16px",
+    borderRadius: "10px",
+    border: `1px solid ${isQualityOptimal ? "#16a34a" : "#cbd5e1"}`,
+    background: isQualityOptimal ? "#f0fdf4" : "#f8fafc",
+  }}
+>
+  <div
+    style={{
+      display: "flex",
+      flexWrap: "wrap",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: "8px",
+      marginBottom: "10px",
+    }}
+  >
+    <strong style={{ fontSize: "0.96rem", color: "#0f172a" }}>
+      Checklist de calidad preanalítica MFC-MRD (ELN-DAVID 2025)
+    </strong>
+    <span
+      style={{
+        fontSize: "0.82rem",
+        fontWeight: 600,
+        padding: "3px 10px",
+        borderRadius: "999px",
+        background: isQualityOptimal ? "#dcfce7" : "#e2e8f0",
+        color: isQualityOptimal ? "#166534" : "#334155",
+      }}
+    >
+      {checkedCoreCount}/{coreCriteria.length} criterios clave{" "}
+      {isQualityOptimal ? "✓ Óptimo" : "en revisión"}
+    </span>
+  </div>
+
+  <div style={{ display: "grid", gap: "6px", fontSize: "0.86rem", color: "#1e293b" }}>
+    {MFC_QUALITY_CRITERIA.map((item) => (
+      <label
+        key={item.id}
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          gap: "8px",
+          cursor: "pointer",
+          lineHeight: 1.4,
+        }}
+      >
+        <input
+          type="checkbox"
+          checked={!!mfcChecks[item.id]}
+          onChange={() => toggleMfcCheck(item.id)}
+          style={{ marginTop: "3px" }}
+        />
+        <span>
+          <strong>[{item.ref}]</strong> {item.label}
+        </span>
+      </label>
+    ))}
   </div>
 </div>
         </div>
