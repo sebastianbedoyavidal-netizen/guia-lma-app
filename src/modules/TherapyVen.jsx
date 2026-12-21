@@ -1,3 +1,4 @@
+import { useState } from "react";
 const FITNESS_CRITERIA = [
   { id: "age75", label: "Edad ≥75 años" },
   { id: "ecog2", label: "Estado funcional ECOG ≥2" },
