@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from "react";
-import { Plus, Trash2 } from "lucide-react";
 import ICC2022, { evaluateICC2022 } from "./modules/ICC2022.jsx";
 import ELN2024, { evaluateELN2024 } from "./modules/ELN2024.jsx";
 import TherapyVen, { evaluateTherapy } from "./modules/TherapyVen.jsx";
@@ -20,6 +19,8 @@ import {
 import { db, ensureAuth } from "./firebase.js";
 import PrintableReport from "./components/PrintableReport.jsx";
 
+const THEME_STORAGE_KEY = "themeMode"; // "system" | "light" | "dark"
+
 const THEMES = [
   { id: "blue", color: "#1d4ed8", label: "Azul" },
   { id: "teal", color: "#0f766e", label: "Verde azulado" },
@@ -29,22 +30,13 @@ const THEMES = [
 ];
 
 const MODULES = [
-  { id: "icc", nav: "1. Diagnóstico ICC 2022", title: "1. Diagnóstico y Clasificación Jerárquica (ICC 2022)", sub: "Arber et al., Blood 2022 — Integración morfológica, citogenética y molecular." },
+  { id: "icc", nav: "1. Diagnóstico ICC 2022", title: "1. Diagnóstico y Clasificación Jerárquica (ICC 2022)", sub: "Integración morfológica, citogenética y molecular." },
   { id: "eln", nav: "2. Riesgo ELN 2024 / 2022", title: "2. Estratificación de Riesgo ELN 2024 / 2022", sub: "Clasificación para esquemas no intensivos (ELN 2024) e intensivos." },
   { id: "therapy", nav: "3. Terapia, Fitness & Venetoclax", title: "3. Terapia, Fitness, Riesgo Infeccioso y Venetoclax", sub: "Definición FIT vs. UNFIT, riesgo infeccioso y ajuste por inhibidores CYP3A4." },
   { id: "mrd", nav: "4. Evaluación MRD (ELN 2025)", title: "4. Evaluación y Seguimiento de MRD (ELN 2025)", sub: "Técnica recomendada, tejido óptimo y cronograma de vigilancia." },
   { id: "kinetics", nav: "5. Cinética Longitudinal MRD", title: "5. Historial Longitudinal de Cinética MRD", sub: "Registro secuencial por paciente (inicia sin datos precargados)." },
   { id: "tph", nav: "6. Elegibilidad Alo-TPH", title: "6. Elegibilidad para Trasplante Alogénico (Alo-TPH)", sub: "Criterios de Ferrara e índice de comorbilidad de Sorror (HCT-CI)." },
 ];
-
-const MRD_GUIDES = {
-  npm1_wt: { assay: "qPCR", tissue: "SP tras 2 ciclos; MO al EOT", followUp: "SP cada 4–6 semanas por 24 meses o MO cada 3 meses por ≥24 meses" },
-  runx1: { assay: "qPCR", tissue: "MO basal obligatorio; MO tras 2 ciclos y EOT", followUp: "SP cada 4–6 semanas preferido durante los primeros 12 meses" },
-  cbfb: { assay: "qPCR", tissue: "MO basal obligatorio; MO tras 2 ciclos y EOT", followUp: "SP cada 4–6 semanas preferido durante los primeros 12 meses" },
-  pml_rara: { assay: "qPCR", tissue: "MO al EOT (no se recomienda SP en seguimiento)", followUp: "Solo si MRD+ al EOT o APL de alto riesgo tratada con quimioterapia" },
-  cebpa: { assay: "MFC", tissue: "MO tras 2 ciclos de quimioterapia intensiva", followUp: "En evaluación según recomendación B13" },
-  flt3_itd: { assay: "FLT3-ITD UHS-NGS (o MFC)", tissue: "MO > SP (UHS-NGS) / MO (MFC)", followUp: "UHS-NGS: SP o MO; MFC: MO cada 3 meses por 12 meses" },
-};
 
 const emptyPatient = { id: "", name: "", age: "" };
 const emptyICC = {
@@ -88,23 +80,27 @@ const emptyTPH = {
   germlineRisk: false,
   flt3Mutated: false,
 };
+
 export default function App() {
   const fileInputRef = useRef(null);
   const [activeTab, setActiveTab] = useState("icc");
-  const [darkMode, setDarkMode] = useState(false);
   const [theme, setTheme] = useState("blue");
+  const [themeMode, setThemeMode] = useState(() => {
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY) || "system";
+    } catch {
+      return "system";
+    }
+  });
 
   const [patient, setPatient] = useState(emptyPatient);
   const [iccData, setIccData] = useState(emptyICC);
   const [eln2024, setEln2024] = useState(emptyELN);
-
   const [therapyData, setTherapyData] = useState(emptyTherapy);
-
   const [mrdData, setMrdData] = useState(emptyMRD);
   const [mrdPoints, setMrdPoints] = useState([]);
-  const [newPoint, setNewPoint] = useState({ date: "", timepoint: "", value: "" });
-
   const [tphData, setTphData] = useState(emptyTPH);
+
   const tphResult = evaluateTPH(tphData);
   const ferraraCount = tphResult.ferraraCount;
   const ferraraLabel = tphResult.ferraraStatus;
@@ -116,55 +112,138 @@ export default function App() {
   const [cloudBusy, setCloudBusy] = useState(false);
   const [currentDocId, setCurrentDocId] = useState(null);
 
+  const [caseSearch, setCaseSearch] = useState("");
+  const [caseAgeFilter, setCaseAgeFilter] = useState("all"); // "all" | "60plus" | "75plus"
+  const [caseMrdFilter, setCaseMrdFilter] = useState("all"); // "all" | "with_mrd" | "no_mrd"
+  const [caseSort, setCaseSort] = useState("recent"); // "recent" | "id" | "name"
+
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", darkMode);
-  }, [darkMode]);
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const applyTheme = () => {
+      const isDark = themeMode === "dark" || (themeMode === "system" && media.matches);
+      document.documentElement.classList.toggle("dark", isDark);
+      document.documentElement.dataset.themeMode = themeMode;
+    };
+    applyTheme();
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, themeMode);
+    } catch {}
+    media.addEventListener("change", applyTheme);
+    return () => media.removeEventListener("change", applyTheme);
+  }, [themeMode]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
+
+  const cycleTheme = () => {
+    setThemeMode((prev) =>
+      prev === "system" ? "dark" : prev === "dark" ? "light" : "system"
+    );
+  };
 
   const iccResult = evaluateICC2022(iccData);
   const elnLabel = evaluateELN2024(eln2024).short;
   const therapyResult = evaluateTherapy(therapyData);
   const fitnessLabel = therapyResult.fitness;
   const infLabel = `Inf. ${therapyResult.infRisk}`;
-    const lastMrd = mrdPoints.length > 0
-    ? `${mrdPoints[mrdPoints.length - 1].value} (${mrdPoints[mrdPoints.length - 1].timepoint || mrdPoints[mrdPoints.length - 1].date})`
-    : "Sin registros";
+  const lastMrd =
+    mrdPoints.length > 0
+      ? `${mrdPoints[mrdPoints.length - 1].value} (${mrdPoints[mrdPoints.length - 1].timepoint || mrdPoints[mrdPoints.length - 1].date})`
+      : "Sin registros";
 
   const currentIndex = MODULES.findIndex((m) => m.id === activeTab);
   const currentModule = MODULES[currentIndex];
   const nextModule = MODULES[currentIndex + 1];
 
   const clearCase = () => {
-  setCurrentDocId(null);
-  setPatient({ ...emptyPatient });
-  setIccData({ ...emptyICC, germlineGenes: [] });
-  setEln2024({ ...emptyELN });
-  setTherapyData({
-    ...emptyTherapy,
-    fitnessChecks: [],
-    infChecks: [],
-  });
-  setMrdData({ ...emptyMRD });
-  setMrdPoints([]);
-  setTphData({
-    ...emptyTPH,
-    ferraraIds: [],
-    sorrorIds: [],
-  });
-};
+    setCurrentDocId(null);
+    setPatient({ ...emptyPatient });
+    setIccData({ ...emptyICC, germlineGenes: [] });
+    setEln2024({ ...emptyELN });
+    setTherapyData({ ...emptyTherapy, fitnessChecks: [], infChecks: [] });
+    setMrdData({ ...emptyMRD });
+    setMrdPoints([]);
+    setTphData({ ...emptyTPH, ferraraIds: [], sorrorIds: [] });
+  };
 
-const handleSaveCloud = async () => {
-  setCloudBusy(true);
-  try {
-    const user = await ensureAuth();
-    setUid(user.uid.slice(0, 10) + "...");
+  const handleSaveCloud = async () => {
+    setCloudBusy(true);
+    try {
+      const user = await ensureAuth();
+      setUid(user.uid.slice(0, 10) + "...");
 
-    const payload = {
-      uid: user.uid,
-      updatedAt: serverTimestamp(),
+      const payload = {
+        uid: user.uid,
+        updatedAt: serverTimestamp(),
+        patient,
+        iccData,
+        eln2024,
+        therapyData,
+        mrdData,
+        mrdPoints,
+        tphData,
+      };
+
+      if (currentDocId) {
+        await updateDoc(doc(db, "cases", currentDocId), payload);
+        alert("Cambios guardados en el caso existente.");
+      } else {
+        const ref = await addDoc(collection(db, "cases"), payload);
+        setCurrentDocId(ref.id);
+        alert("Nuevo caso guardado en la nube.");
+      }
+    } catch (err) {
+      alert("Error al guardar en la nube: " + err.message);
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleLoadCloudCase = (c) => {
+    setCurrentDocId(c.docId);
+    if (c.patient) setPatient(c.patient);
+    if (c.iccData) setIccData(c.iccData);
+    if (c.eln2024) setEln2024(c.eln2024);
+    if (c.therapyData) setTherapyData(c.therapyData);
+    if (c.mrdData) setMrdData(c.mrdData);
+    if (c.mrdPoints) setMrdPoints(c.mrdPoints);
+    if (c.tphData) setTphData(c.tphData);
+    setShowCloudModal(false);
+  };
+
+  const handleDeleteCloudCase = async (docId) => {
+    if (!confirm("¿Eliminar este caso de la nube?")) return;
+    setCloudBusy(true);
+    try {
+      await deleteDoc(doc(db, "cases", docId));
+      setCloudCases((prev) => prev.filter((x) => x.docId !== docId));
+      if (currentDocId === docId) setCurrentDocId(null);
+    } catch (err) {
+      alert("Error al eliminar el caso: " + err.message);
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleOpenCloud = async () => {
+    setCloudBusy(true);
+    try {
+      const user = await ensureAuth();
+      setUid(user.uid.slice(0, 10) + "...");
+      const q = query(collection(db, "cases"), orderBy("updatedAt", "desc"));
+      const snap = await getDocs(q);
+      setCloudCases(snap.docs.map((d) => ({ docId: d.id, ...d.data() })));
+      setShowCloudModal(true);
+    } catch (err) {
+      alert("Error al cargar casos: " + err.message);
+    } finally {
+      setCloudBusy(false);
+    }
+  };
+
+  const handleBackupJSON = () => {
+    const data = {
       patient,
       iccData,
       eln2024,
@@ -173,63 +252,13 @@ const handleSaveCloud = async () => {
       mrdPoints,
       tphData,
     };
-
-    if (currentDocId) {
-      await updateDoc(doc(db, "cases", currentDocId), payload);
-      alert("Cambios guardados en el caso existente.");
-    } else {
-      const ref = await addDoc(collection(db, "cases"), payload);
-      setCurrentDocId(ref.id);
-      alert("Nuevo caso guardado en la nube.");
-    }
-  } catch (err) {
-    alert("Error al guardar en la nube: " + err.message);
-  } finally {
-    setCloudBusy(false);
-  }
-};
-
-const handleLoadCloudCase = (c) => {
-  setCurrentDocId(c.docId);
-  if (c.patient) setPatient(c.patient);
-  if (c.iccData) setIccData(c.iccData);
-  if (c.eln2024) setEln2024(c.eln2024);
-  if (c.therapyData) setTherapyData(c.therapyData);
-  if (c.mrdData) setMrdData(c.mrdData);
-  if (c.mrdPoints) setMrdPoints(c.mrdPoints);
-  if (c.tphData) setTphData(c.tphData);
-  setShowCloudModal(false);
-};
-
-const handleDeleteCloudCase = async (docId) => {
-  if (!confirm("¿Eliminar este caso de la nube?")) return;
-  await deleteDoc(doc(db, "cases", docId));
-  setCloudCases((prev) => prev.filter((x) => x.docId !== docId));
-  if (currentDocId === docId) setCurrentDocId(null);
-};
-
-const handleOpenCloud = async () => {
-  setCloudBusy(true);
-  try {
-    const user = await ensureAuth();
-    setUid(user.uid.slice(0, 10) + "...");
-    const q = query(collection(db, "cases"), orderBy("updatedAt", "desc"));
-    const snap = await getDocs(q);
-    setCloudCases(snap.docs.map((d) => ({ docId: d.id, ...d.data() })));
-    setShowCloudModal(true);
-  } catch (err) {
-    alert("Error al cargar casos: " + err.message);
-  } finally {
-    setCloudBusy(false);
-  }
-};
-  const handleBackupJSON = () => {
-    const data = { patient, iccData, eln2024, venCyp, infRisk, fitnessChecks, mrdSubtype, mrdPoints, ferraraCount, sorrorScore };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = `LMA_${patient.id || "caso"}.json`;
     a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleLoadJSON = (e) => {
@@ -239,29 +268,54 @@ const handleOpenCloud = async () => {
     reader.onload = () => {
       try {
         const d = JSON.parse(reader.result);
-        if (d.patient) setPatient(d.patient);
-        if (d.iccData) setIccData(d.iccData);
-        if (d.eln2024) setEln2024(d.eln2024);
-        if (d.venCyp) setVenCyp(d.venCyp);
-        if (d.infRisk) setInfRisk(d.infRisk);
-        if (d.fitnessChecks) setFitnessChecks(d.fitnessChecks);
-        if (d.mrdSubtype) setMrdSubtype(d.mrdSubtype);
-        if (d.mrdPoints) setMrdPoints(d.mrdPoints);
-        if (d.ferraraCount !== undefined) setFerraraCount(d.ferraraCount);
-        if (d.sorrorScore !== undefined) setSorrorScore(d.sorrorScore);
+        setCurrentDocId(null);
+        if (d.patient) setPatient({ ...emptyPatient, ...d.patient });
+        if (d.iccData) setIccData({ ...emptyICC, ...d.iccData });
+        if (d.eln2024) setEln2024({ ...emptyELN, ...d.eln2024 });
+        if (d.therapyData) setTherapyData({ ...emptyTherapy, ...d.therapyData });
+        if (d.mrdData) setMrdData({ ...emptyMRD, ...d.mrdData });
+        if (Array.isArray(d.mrdPoints)) setMrdPoints(d.mrdPoints);
+        if (d.tphData) setTphData({ ...emptyTPH, ...d.tphData });
       } catch {
         alert("El archivo JSON no tiene un formato válido.");
       }
     };
     reader.readAsText(file);
+    e.target.value = "";
   };
 
-  const addMrdPoint = () => {
-    if (!newPoint.date || !newPoint.value) return;
-    setMrdPoints([...mrdPoints, { ...newPoint, id: Date.now() }]);
-    setNewPoint({ date: "", timepoint: "", value: "" });
-  };
+  const filteredCloudCases = [...cloudCases]
+  .filter((c) => {
+    const q = caseSearch.trim().toLowerCase();
+    const id = String(c.patient?.id || "").toLowerCase();
+    const name = String(c.patient?.name || "").toLowerCase();
+    const age = Number(c.patient?.age);
+    const hasMrd =
+      (Array.isArray(c.mrdPoints) && c.mrdPoints.length > 0) ||
+      Boolean(c.mrdData?.value) ||
+      c.mrdData?.detectable === "undetectable";
 
+    if (q && !id.includes(q) && !name.includes(q)) return false;
+
+    if (caseAgeFilter === "60plus" && (Number.isNaN(age) || age < 60)) return false;
+    if (caseAgeFilter === "75plus" && (Number.isNaN(age) || age < 75)) return false;
+
+    if (caseMrdFilter === "with_mrd" && !hasMrd) return false;
+    if (caseMrdFilter === "no_mrd" && hasMrd) return false;
+
+    return true;
+  })
+  .sort((a, b) => {
+    if (caseSort === "id") {
+      return String(a.patient?.id || "").localeCompare(String(b.patient?.id || ""));
+    }
+    if (caseSort === "name") {
+      return String(a.patient?.name || "").localeCompare(String(b.patient?.name || ""));
+    }
+    const ta = a.updatedAt?.seconds ?? 0;
+    const tb = b.updatedAt?.seconds ?? 0;
+    return tb - ta;
+  });
   return (
     <div className="app-shell">
       <header className="top-header">
@@ -286,17 +340,29 @@ const handleOpenCloud = async () => {
             ))}
           </div>
 
-          <button className="btn" onClick={() => setDarkMode(!darkMode)}>
-            {darkMode ? "☀️ Claro" : "🌙 Oscuro"}
+          <button type="button" className="btn" onClick={cycleTheme}>
+            Tema:{" "}
+            {themeMode === "system"
+              ? "Auto (dispositivo)"
+              : themeMode === "dark"
+              ? "Oscuro"
+              : "Claro"}
           </button>
-          <button className="btn" onClick={handleSaveCloud} disabled={cloudBusy}>
-        <span className="status-dot" />{" "}
-        {currentDocId ? "Actualizar Caso" : "Guardar en Nube"}
-        </button>
-          <button className="btn" onClick={handleSaveCloud} disabled={cloudBusy}>Backup JSON</button>
-          <button className="btn" onClick={() => fileInputRef.current?.click()}>Cargar JSON</button>
+
+          <button type="button" className="btn" onClick={handleSaveCloud} disabled={cloudBusy}>
+            <span className="status-dot" />{" "}
+            {currentDocId ? "Actualizar Caso" : "Guardar en Nube"}
+          </button>
+          <button type="button" className="btn" onClick={handleBackupJSON}>
+            Backup JSON
+          </button>
+          <button type="button" className="btn" onClick={() => fileInputRef.current?.click()}>
+            Cargar JSON
+          </button>
           <input ref={fileInputRef} type="file" accept=".json" hidden onChange={handleLoadJSON} />
-          <button className="btn btn-primary" onClick={() => window.print()}>Imprimir PDF Resumen</button>
+          <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+            Imprimir PDF Resumen
+          </button>
         </div>
       </header>
 
@@ -304,20 +370,37 @@ const handleOpenCloud = async () => {
         <div className="patient-fields">
           <div className="field" style={{ minWidth: 180 }}>
             <label>ID / Historia Paciente</label>
-            <input placeholder="Ej. HC-001234" value={patient.id} onChange={(e) => setPatient({ ...patient, id: e.target.value })} />
+            <input
+              placeholder="Ej. HC-001234"
+              value={patient.id}
+              onChange={(e) => setPatient({ ...patient, id: e.target.value })}
+            />
           </div>
           <div className="field" style={{ minWidth: 220, flex: 1 }}>
             <label>Nombre / Iniciales</label>
-            <input placeholder="Sin datos precargados" value={patient.name} onChange={(e) => setPatient({ ...patient, name: e.target.value })} />
+            <input
+              placeholder="Sin datos precargados"
+              value={patient.name}
+              onChange={(e) => setPatient({ ...patient, name: e.target.value })}
+            />
           </div>
           <div className="field" style={{ width: 110 }}>
             <label>Edad (años)</label>
-            <input type="number" placeholder="--" value={patient.age} onChange={(e) => setPatient({ ...patient, age: e.target.value })} />
+            <input
+              type="number"
+              placeholder="--"
+              value={patient.age}
+              onChange={(e) => setPatient({ ...patient, age: e.target.value })}
+            />
           </div>
         </div>
         <div className="patient-actions">
-          <button className="btn" onClick={handleOpenCloud} disabled={cloudBusy}>Ver Casos Nube</button>
-          <button className="btn btn-danger-outline" onClick={clearCase}>Limpiar Caso</button>
+          <button type="button" className="btn" onClick={handleOpenCloud} disabled={cloudBusy}>
+            Ver Casos Nube
+          </button>
+          <button type="button" className="btn btn-danger-outline" onClick={clearCase}>
+            Limpiar Caso
+          </button>
         </div>
       </section>
 
@@ -327,6 +410,7 @@ const handleOpenCloud = async () => {
             {MODULES.map((m) => (
               <button
                 key={m.id}
+                type="button"
                 className={`nav-item ${activeTab === m.id ? "active" : ""}`}
                 onClick={() => setActiveTab(m.id)}
               >
@@ -370,79 +454,157 @@ const handleOpenCloud = async () => {
             <span className="module-pill">Módulo {currentIndex + 1} / {MODULES.length}</span>
           </div>
 
-          {activeTab === "icc" && <ICC2022 data={iccData} onChange={setIccData}/>}
-          {activeTab === "eln" && <ELN2024 data={eln2024} onChange={setEln2024}/>}
-
+          {activeTab === "icc" && <ICC2022 data={iccData} onChange={setIccData} />}
+          {activeTab === "eln" && <ELN2024 data={eln2024} onChange={setEln2024} />}
           {activeTab === "therapy" && <TherapyVen data={therapyData} onChange={setTherapyData} />}
-
           {activeTab === "mrd" && (
-  <MRD2025
-    data={mrdData}
-    onChange={setMrdData}
-    onAddToKinetics={(newPoint) =>
-      setMrdPoints((prev) => [...prev, newPoint])
-    }
-  />
-)}
+            <MRD2025
+              data={mrdData}
+              onChange={setMrdData}
+              onAddToKinetics={(newPoint) =>
+                setMrdPoints((prev) => [...prev, newPoint])
+              }
+            />
+          )}
           {activeTab === "kinetics" && <MRDKinetics points={mrdPoints} onChange={setMrdPoints} />}
-
           {activeTab === "tph" && <AlloTPH data={tphData} onChange={setTphData} />}
 
           {nextModule && (
             <div className="panel-footer">
-              <button className="btn btn-primary" onClick={() => setActiveTab(nextModule.id)}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setActiveTab(nextModule.id)}
+              >
                 Siguiente: {nextModule.nav.replace(/^\d+\.\s*/, "")} →
               </button>
             </div>
           )}
         </main>
       </div>
+
       {showCloudModal && (
-  <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50, padding: 16 }}>
-    <div className="module-panel" style={{ width: "100%", maxWidth: 620, maxHeight: "80vh", overflowY: "auto" }}>
-      <div className="module-head">
-        <h3>Casos Guardados en la Nube</h3>
-        <button className="btn" onClick={() => setShowCloudModal(false)}>Cerrar</button>
-      </div>
-      {cloudCases.length === 0 ? (
-        <p className="field-note">Aún no hay casos guardados.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>ID / Historia</th>
-              <th>Nombre</th>
-              <th>Edad</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {cloudCases.map((c) => (
-              <tr key={c.docId}>
-                <td><strong>{c.patient?.id || "—"}</strong></td>
-                <td>{c.patient?.name || "Sin nombre"}</td>
-                <td>{c.patient?.age || "—"}</td>
-                <td style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-                  <button className="btn btn-primary" onClick={() => handleLoadCloudCase(c)}>Cargar</button>
-                  <button className="btn btn-danger-outline" onClick={() => handleDeleteCloudCase(c.docId)}>Eliminar</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
+        <div className="module-head">
+  <h3>Casos Guardados en la Nube ({filteredCloudCases.length}/{cloudCases.length})</h3>
+  <button type="button" className="btn" onClick={() => setShowCloudModal(false)}>
+    Cerrar
+  </button>
+</div>
+
+<div className="grid-2" style={{ marginBottom: 12 }}>
+  <div className="field">
+    <label>Buscar por ID / HC o nombre</label>
+    <input
+      placeholder="Ej. HC-001234 o iniciales..."
+      value={caseSearch}
+      onChange={(e) => setCaseSearch(e.target.value)}
+    />
+  </div>
+
+  <div className="field">
+    <label>Ordenar por</label>
+    <select value={caseSort} onChange={(e) => setCaseSort(e.target.value)}>
+      <option value="recent">Más recientes</option>
+      <option value="id">ID / Historia (A–Z)</option>
+      <option value="name">Nombre (A–Z)</option>
+    </select>
+  </div>
+
+  <div className="field">
+    <label>Edad</label>
+    <select value={caseAgeFilter} onChange={(e) => setCaseAgeFilter(e.target.value)}>
+      <option value="all">Todas las edades</option>
+      <option value="60plus">≥ 60 años</option>
+      <option value="75plus">≥ 75 años</option>
+    </select>
+  </div>
+
+  <div className="field">
+    <label>Seguimiento MRD</label>
+    <select value={caseMrdFilter} onChange={(e) => setCaseMrdFilter(e.target.value)}>
+      <option value="all">Todos</option>
+      <option value="with_mrd">Con registro MRD</option>
+      <option value="no_mrd">Sin registro MRD</option>
+    </select>
+  </div>
+</div>
+
+{(caseSearch || caseAgeFilter !== "all" || caseMrdFilter !== "all") && (
+  <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+    <button
+      type="button"
+      className="btn"
+      onClick={() => {
+        setCaseSearch("");
+        setCaseAgeFilter("all");
+        setCaseMrdFilter("all");
+      }}
+    >
+      Limpiar filtros
+    </button>
   </div>
 )}
-<PrintableReport
-  patient={patient}
-  iccData={iccData}
-  eln2024={eln2024}
-  therapyData={therapyData}
-  mrdData={mrdData}
-  mrdPoints={mrdPoints}
-  tphData={tphData}
-/>
+
+{filteredCloudCases.length === 0 ? (
+  <p className="field-note">
+    {cloudCases.length === 0
+      ? "Aún no hay casos guardados."
+      : "No hay casos que coincidan con los filtros seleccionados."}
+  </p>
+) : (
+  <div style={{ overflowX: "auto" }}>
+    <table>
+      <thead>
+        <tr>
+          <th>ID / Historia</th>
+          <th>Nombre</th>
+          <th>Edad</th>
+          <th>MRD</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {filteredCloudCases.map((c) => {
+          const ptsCount = Array.isArray(c.mrdPoints) ? c.mrdPoints.length : 0;
+          const mrdTag =
+            ptsCount > 0
+              ? `${ptsCount} reg.`
+              : c.mrdData?.detectable === "undetectable"
+              ? "Neg."
+              : c.mrdData?.value
+              ? c.mrdData.value
+              : "—";
+
+          return (
+            <tr key={c.docId}>
+              <td><strong>{c.patient?.id || "—"}</strong></td>
+              <td>{c.patient?.name || "Sin nombre"}</td>
+              <td>{c.patient?.age || "—"}</td>
+              <td>{mrdTag}</td>
+              <td style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => handleLoadCloudCase(c)}
+                >
+                  Cargar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-danger-outline"
+                  disabled={cloudBusy}
+                  onClick={() => handleDeleteCloudCase(c.docId)}
+                >
+                  Eliminar
+                </button>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+)}
     </div>
   );
 }
